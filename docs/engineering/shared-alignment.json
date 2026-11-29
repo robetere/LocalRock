@@ -1,0 +1,146 @@
+[
+  {
+    "id": "ALN-01",
+    "reference": "ISO/IEC/IEEE 12207",
+    "scope": "LocalRock fork scope; upstream interfaces and platform differences",
+    "manual_review": "Review actual scope, edition and evidence; no conformity claim.",
+    "applicability": "not-assessed",
+    "status": "not-assessed",
+    "evidence": [
+      "docs/engineering/README.md",
+      "docs/engineering/requirements.json"
+    ]
+  },
+  {
+    "id": "ALN-02",
+    "reference": "ISO/IEC/IEEE 29148",
+    "scope": "LocalRock fork scope; upstream interfaces and platform differences",
+    "manual_review": "Review actual scope, edition and evidence; no conformity claim.",
+    "applicability": "not-assessed",
+    "status": "not-assessed",
+    "evidence": [
+      "docs/engineering/README.md",
+      "docs/engineering/requirements.json"
+    ]
+  },
+  {
+    "id": "ALN-03",
+    "reference": "ISO/IEC/IEEE 42010",
+    "scope": "LocalRock fork scope; upstream interfaces and platform differences",
+    "manual_review": "Review actual scope, edition and evidence; no conformity claim.",
+    "applicability": "not-assessed",
+    "status": "not-assessed",
+    "evidence": [
+      "docs/engineering/README.md",
+      "docs/engineering/requirements.json"
+    ]
+  },
+  {
+    "id": "ALN-04",
+    "reference": "ISO/IEC/IEEE 29119",
+    "scope": "LocalRock fork scope; upstream interfaces and platform differences",
+    "manual_review": "Review actual scope, edition and evidence; no conformity claim.",
+    "applicability": "not-assessed",
+    "status": "not-assessed",
+    "evidence": [
+      "docs/engineering/README.md",
+      "docs/engineering/requirements.json"
+    ]
+  },
+  {
+    "id": "ALN-05",
+    "reference": "ISO/IEC 25010",
+    "scope": "LocalRock fork scope; upstream interfaces and platform differences",
+    "manual_review": "Review actual scope, edition and evidence; no conformity claim.",
+    "applicability": "not-assessed",
+    "status": "not-assessed",
+    "evidence": [
+      "docs/engineering/README.md",
+      "docs/engineering/requirements.json"
+    ]
+  },
+  {
+    "id": "ALN-06",
+    "reference": "ISO 9241-210",
+    "scope": "LocalRock fork scope; upstream interfaces and platform differences",
+    "manual_review": "Review actual scope, edition and evidence; no conformity claim.",
+    "applicability": "not-assessed",
+    "status": "not-assessed",
+    "evidence": [
+      "docs/engineering/README.md",
+      "docs/engineering/requirements.json"
+    ]
+  },
+  {
+    "id": "ALN-07",
+    "reference": "OMG UML 2.5.1",
+    "scope": "LocalRock fork scope; upstream interfaces and platform differences",
+    "manual_review": "Review actual scope, edition and evidence; no conformity claim.",
+    "applicability": "not-assessed",
+    "status": "not-assessed",
+    "evidence": [
+      "docs/engineering/README.md",
+      "docs/engineering/requirements.json"
+    ]
+  },
+  {
+    "id": "ALN-08",
+    "reference": "OWASP MASVS",
+    "scope": "LocalRock fork scope; upstream interfaces and platform differences",
+    "manual_review": "Review actual scope, edition and evidence; no conformity claim.",
+    "applicability": "not-assessed",
+    "status": "not-assessed",
+    "evidence": [
+      "docs/engineering/README.md",
+      "docs/engineering/requirements.json"
+    ]
+  },
+  {
+    "id": "ALN-09",
+    "reference": "ISO/IEC 29110",
+    "scope": "LocalRock fork scope; upstream interfaces and platform differences",
+    "manual_review": "Review actual scope, edition and evidence; no conformity claim.",
+    "applicability": "not-assessed",
+    "status": "not-assessed",
+    "evidence": [
+      "docs/engineering/README.md",
+      "docs/engineering/requirements.json"
+    ]
+  },
+  {
+    "id": "ALN-10",
+    "reference": "ISO 12100",
+    "scope": "LocalRock fork scope; upstream interfaces and platform differences",
+    "manual_review": "Review actual scope, edition and evidence; no conformity claim.",
+    "applicability": "not-assessed",
+    "status": "not-assessed",
+    "evidence": [
+      "docs/engineering/README.md",
+      "docs/engineering/requirements.json"
+    ]
+  },
+  {
+    "id": "ALN-11",
+    "reference": "ISO 13849-1",
+    "scope": "LocalRock fork scope; upstream interfaces and platform differences",
+    "manual_review": "Review actual scope, edition and evidence; no conformity claim.",
+    "applicability": "not-assessed",
+    "status": "not-assessed",
+    "evidence": [
+      "docs/engineering/README.md",
+      "docs/engineering/requirements.json"
+    ]
+  },
+  {
+    "id": "ALN-12",
+    "reference": "OWASP ASVS",
+    "scope": "LocalRock fork scope; upstream interfaces and platform differences",
+    "manual_review": "Review actual scope, edition and evidence; no conformity claim.",
+    "applicability": "not-assessed",
+    "status": "not-assessed",
+    "evidence": [
+      "docs/engineering/README.md",
+      "docs/engineering/requirements.json"
+    ]
+  }
+]

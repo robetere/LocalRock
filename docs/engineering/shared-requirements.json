@@ -1,0 +1,48 @@
+[
+  {
+    "id": "REQ-LR-001",
+    "statement": "Camera access remains opt-in, model-gated and lifecycle-aware.",
+    "implementation": [
+      "composeApp/src/commonMain/kotlin/com/kodraliu/localrock/shared/vacuum/camera/CameraLiveSession.kt",
+      "composeApp/src/commonMain/kotlin/com/kodraliu/localrock/shared/vacuum/camera/CameraModelSupport.kt"
+    ],
+    "tests": [
+      "composeApp/src/commonTest/kotlin/com/kodraliu/localrock/shared/vacuum/camera/CameraLiveSessionTest.kt",
+      "composeApp/src/commonTest/kotlin/com/kodraliu/localrock/shared/vacuum/camera/CameraModelSupportTest.kt"
+    ],
+    "design": "docs/camera-c01-baseline.md",
+    "issue": "robetere/Saros-Control-Station-Android#20",
+    "status": "not-assessed",
+    "manual_acceptance": "Review exact model and platform; supervised hardware acceptance separately."
+  },
+  {
+    "id": "REQ-LR-002",
+    "statement": "Motion controller preserves neutral, disarm and bounded behavior.",
+    "implementation": [
+      "composeApp/src/commonMain/kotlin/com/kodraliu/localrock/shared/vacuum/camera/CameraMotionController.kt"
+    ],
+    "tests": [
+      "composeApp/src/commonTest/kotlin/com/kodraliu/localrock/shared/vacuum/camera/CameraMotionControllerTest.kt"
+    ],
+    "design": "docs/camera-hardware-acceptance.md",
+    "issue": "robetere/Saros-Control-Station-Android#20",
+    "status": "not-assessed",
+    "manual_acceptance": "Review exact model and platform; supervised hardware acceptance separately."
+  },
+  {
+    "id": "REQ-LR-003",
+    "statement": "Adaptive layout preserves access and geometry.",
+    "implementation": [
+      "composeApp/src/commonMain/kotlin/com/kodraliu/localrock/ui/adaptive/WindowLayout.kt",
+      "composeApp/src/commonMain/kotlin/com/kodraliu/localrock/ui/vacuum/MapGeometry.kt"
+    ],
+    "tests": [
+      "composeApp/src/commonTest/kotlin/com/kodraliu/localrock/ui/adaptive/WindowLayoutTest.kt",
+      "composeApp/src/commonTest/kotlin/com/kodraliu/localrock/ui/vacuum/MapGeometryTest.kt"
+    ],
+    "design": "docs/camera-fork-overview.md",
+    "issue": "robetere/Saros-Control-Station-Android#20",
+    "status": "not-assessed",
+    "manual_acceptance": "Review exact model and platform; supervised hardware acceptance separately."
+  }
+]

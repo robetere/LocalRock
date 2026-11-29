@@ -1,0 +1,24 @@
+name: LocalRock fork QG1
+on:
+  pull_request:
+  push:
+    branches: [master, feature/camera-support]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  structural:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python tests/check_engineering_docs.py --out engineering-evidence
+      - run: python tools/check_engineering.py --root . --out engineering-evidence/shared
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: localrock-engineering-evidence
+          path: engineering-evidence/
