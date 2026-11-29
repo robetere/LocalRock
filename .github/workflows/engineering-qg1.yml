@@ -16,6 +16,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python tests/check_engineering_docs.py --out engineering-evidence
+      - run: python tools/check_engineering.py --root . --out engineering-evidence/shared
       - uses: actions/upload-artifact@v4
         if: always()
         with:
