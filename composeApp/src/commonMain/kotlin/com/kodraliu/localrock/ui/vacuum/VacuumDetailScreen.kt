@@ -1080,8 +1080,7 @@ internal fun VacuumMapImage(
     // The view is framed on the floor plan, once per map identity: a live update replaces the map object every
     // few seconds, and a plan that is still growing must not re-centre and rescale under the user's fingers.
     val identity = map.viewportIdentity(viewportScope)
-    val bounds = if (cameraReadOnlyFit) remember(map) { map.contentBoundsNorm() }
-        else remember(identity) { map.contentBoundsNorm() }
+    val bounds = remember(identity) { map.contentBoundsNorm() }
     val mapViewport = providedMapViewport ?: remember { LiveMapViewport() }
     LaunchedEffect(identity, is3D) { mapViewport.frameIfNeeded(identity to is3D) }
     // The gesture handlers outlive a live update, so they read the current map and view, not the ones they started with.
@@ -1142,7 +1141,7 @@ internal fun VacuumMapImage(
                         if (tilting && panChange.y != 0f) currentOnTiltBy(-panChange.y * TILT_DEGREES_PER_PX)
                     }
                 }
-                .pointerInput(identity, is3D) {
+                .then(if (cameraReadOnlyFit) Modifier else Modifier.pointerInput(identity, is3D) {
                     detectTapGestures(
                         // Double tap returns to the framed view; the heading is left as it is.
                         onDoubleTap = { mapViewport.reset() },
@@ -1158,7 +1157,7 @@ internal fun VacuumMapImage(
                                 ?.let { currentOnRoomTap(it) }
                         },
                     )
-                },
+                }),
         ) {
             val view = viewFor(size.width, size.height)
             drawn.view = view
