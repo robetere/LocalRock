@@ -1,0 +1,5 @@
+# Responsive camera cockpit
+
+Map uses the full available canvas with an overlay joystick and a movable camera preview. Drag the handle to reposition it; the resize control selects two sizes, and the visibility control collapses or restores it. Fit restores the complete projected map without changing the heading or tilt. Pilot has a draggable divider (vertical stack in portrait, side by side in landscape). View retains the main video. The same renderer composition site is retained across mode changes. Motion is released on mode, window geometry and preview/divider interaction changes; existing readiness checks remain.
+
+Verification: unit tests cover projected 3D floor/wall corners across representative viewport shapes, headings and tilts, and divider bounds. Real device acceptance is still required: folded/unfolded and landscape, preview position and visibility, continuous video, overlay touch isolation, joystick release-to-stop, Fit after zoom, and controller selection. Overlay controls can obscure part of the map; they do not reduce its canvas. Preview resizing is discrete rather than continuous. No physical-device results are claimed.

@@ -129,3 +129,18 @@ internal fun ParsedMap.roomIdAtTap(view: MapView, tap: Offset, layerW: Int, laye
     if (normX !in 0f..1f || normY !in 0f..1f) return null
     return roomAtNorm(normX, normY)?.id
 }
+
+/** Camera map fit includes the extrusion above the floor at every heading. */
+internal fun cameraProjectedFit(
+    canvasW: Float, canvasH: Float, contentW: Float, contentH: Float,
+    yaw: Float, squash: Float, wallHeight: Float, is3D: Boolean,
+): Float {
+    if (!is3D) return fitScale(canvasW, canvasH, contentW, contentH, yaw, 1f, false) * .88f
+    if (canvasW <= 0f || canvasH <= 0f || contentW <= 0f || contentH <= 0f) return 1f
+    val diagonal = hypot(contentW, contentH)
+    val lift = sqrt((1f - squash * squash).coerceAtLeast(0f))
+    return minOf(canvasW / diagonal, canvasH / (diagonal * squash + wallHeight * lift)) * .88f
+}
+
+internal fun cameraPilotSplit(current: Float, deltaPixels: Float, extentPixels: Float): Float =
+    if (extentPixels <= 0f) current else (current + deltaPixels / extentPixels).coerceIn(.30f, .70f)

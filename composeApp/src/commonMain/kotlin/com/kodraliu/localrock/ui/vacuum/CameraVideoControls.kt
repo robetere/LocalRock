@@ -2,6 +2,8 @@ package com.kodraliu.localrock.ui.vacuum
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
@@ -75,6 +77,13 @@ internal fun CameraVideoControls(
     val connectedPad = cameraConnectedGamepad()
     val mapMode = sarosDriveTest && cockpitMode == CockpitMode.MAP
     val showDriveTest = cockpitMode == CockpitMode.PILOT || mapMode
+    val pilotMode = sarosDriveTest && cockpitMode == CockpitMode.PILOT
+    val mapState = remember { CameraMapViewState() }
+    var pilotSplit by rememberSaveable { mutableStateOf(.48f) }
+    var previewX by rememberSaveable { mutableStateOf(1f) }
+    var previewY by rememberSaveable { mutableStateOf(0f) }
+    var previewLarge by rememberSaveable { mutableStateOf(false) }
+    var previewCollapsed by rememberSaveable { mutableStateOf(false) }
     fun changeMode(mode: CockpitMode) { motion.release(); gamepadSelected=false; cockpitMode = mode }
     val gamepadStatus = CameraGamepadSession(motion, sarosDriveTest && showDriveTest && gamepadSelected && driveReady && !callBusy && !settings && !details && !taskDialog,
         padLayout)
@@ -189,15 +198,44 @@ internal fun CameraVideoControls(
         val miniMapSize = minOf(maxWidth * .28f, maxHeight * .19f, 116.dp)
         val pilotPadSize = if (mapMode) minOf(maxWidth * .36f, maxHeight * .23f, 140.dp)
             else minOf(maxWidth * .44f, maxHeight * .33f, 180.dp)
-        // Reserve side rails for controls on unfolded / wide displays.
-        val mapSideRails = mapMode && maxWidth >= 520.dp && maxWidth > maxHeight * .78f && !gamepadSelected
-        val mapRailWidth = if (mapSideRails) pilotPadSize + 16.dp else 0.dp
-        val mapVideoHeight = maxHeight * (if (gamepadSelected || mapSideRails) .38f else .34f)
-        val videoModifier = if (mapMode) Modifier.fillMaxWidth().height(mapVideoHeight)
-            else if (expanded || !controlsAllowed) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(portraitVideoHeight)
+        // Map and Pilot reserve only the status and navigation bars. Touch controls
+        // float above the canvas rather than narrowing it.
+        val safePadding = overlayInsets.asPaddingValues()
+        val contentTop = safePadding.calculateTopPadding() + 88.dp
+        val contentBottom = safePadding.calculateBottomPadding() + 80.dp
+        val contentHeight = (maxHeight - contentTop - contentBottom).coerceAtLeast(1.dp)
+        val pilotWide = pilotMode && landscape
+        val divider = 12.dp
+        val splitWidth = (maxWidth - divider).coerceAtLeast(1.dp) * pilotSplit
+        val splitHeight = (contentHeight - divider).coerceAtLeast(1.dp) * pilotSplit
+        val previewWidth = minOf((maxWidth * (if (previewLarge) .55f else .34f)).coerceAtLeast(144.dp), if (previewLarge) 300.dp else 190.dp, (maxWidth - 16.dp).coerceAtLeast(1.dp))
+        val previewHeight = minOf(previewWidth * .5625f, contentHeight * .42f)
+        val previewTravelX = (maxWidth - previewWidth - 16.dp).coerceAtLeast(1.dp)
+        val previewTravelY = (contentHeight - previewHeight - 108.dp).coerceAtLeast(1.dp)
+        val previewLeft = 8.dp + previewTravelX * previewX
+        val previewTop = contentTop + 52.dp + previewTravelY * previewY
+        if (mapMode || pilotMode) {
+            val mapModifier = when {
+                pilotWide -> Modifier.offset(x = splitWidth + divider, y = contentTop)
+                    .width((maxWidth - splitWidth - divider).coerceAtLeast(1.dp)).height(contentHeight)
+                pilotMode -> Modifier.offset(y = contentTop + splitHeight + divider)
+                    .fillMaxWidth().height((contentHeight - splitHeight - divider).coerceAtLeast(1.dp))
+                else -> Modifier.offset(y = contentTop).fillMaxWidth().height(contentHeight)
+            }
+            CameraReadOnlyMap(map, floor, mapModifier.background(Color(0xff171c20)).padding(4.dp), mapState)
+        }
+        val videoModifier = when {
+            mapMode -> Modifier.offset(x = previewLeft, y = previewTop)
+                .width(if (previewCollapsed) 1.dp else previewWidth)
+                .height(if (previewCollapsed) 1.dp else previewHeight)
+            pilotWide -> Modifier.offset(y = contentTop).width(splitWidth).height(contentHeight)
+            pilotMode -> Modifier.offset(y = contentTop).fillMaxWidth().height(splitHeight)
+            expanded || !controlsAllowed -> Modifier.fillMaxSize()
+            else -> Modifier.fillMaxWidth().height(portraitVideoHeight)
+        }
         // Keep one native renderer composition site through expansion, rotation and map changes.
         Box(videoModifier.background(Color.Black).clipToBounds()) {
-            peer?.let { currentPeer -> key(currentPeer) { RtcVideoView(currentPeer,Modifier.fillMaxSize(),fill=!mapMode && fillVideo && (wide || !controlsAllowed)) } }
+            peer?.let { currentPeer -> key(currentPeer) { RtcVideoView(currentPeer,Modifier.fillMaxSize(),fill=!mapMode && !pilotMode && fillVideo && (wide || !controlsAllowed)) } }
             if (docked && controlsAllowed) {
                 Text("Robot docked. Choose a spot on the map and tap Go to move it and start video.",
                     Modifier.align(Alignment.Center).padding(horizontal=32.dp,vertical=72.dp),
@@ -212,6 +250,69 @@ internal fun CameraVideoControls(
                 }
                 else -> Unit
             }
+            if (!controlsAllowed && showMiniMap && !mapMode && !pilotMode) {
+                Column(Modifier.align(Alignment.TopStart)
+                    .windowInsetsPadding(overlayInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Start))
+                    .padding(top=58.dp,start=8.dp).width(miniMapSize)
+                    .clip(RoundedCornerShape(12.dp)).background(Color(0xff171c20).copy(alpha=.88f))) {
+                    Box(Modifier.fillMaxWidth().height(miniMapSize)
+                        .background(Color(0xffe9edf1)),contentAlignment=Alignment.Center) {
+                        val currentMap = map
+                        if (currentMap == null) Text("No map",color=Color.DarkGray)
+                        else CameraTargetMap(currentMap,floor,null,false,{},Modifier.fillMaxSize(), gestures=false)
+                        if (sarosDriveTest) Box(Modifier.fillMaxSize().clickable { changeMode(CockpitMode.MAP) }
+                            .semantics { contentDescription="Open last map" })
+                    }
+                    Text("Last map",Modifier.fillMaxWidth().padding(4.dp),color=Color.White,
+                        textAlign=TextAlign.Center,style=MaterialTheme.typography.labelSmall)
+                }
+            }
+            if (!expanded && controlsAllowed) CameraCleaningButton(viewModel,motion,modifier=Modifier.align(Alignment.BottomEnd).padding(8.dp))
+            if (!expanded && controlsAllowed) callIconButton(Modifier.align(Alignment.BottomStart).padding(8.dp))
+        }
+        if (mapMode) {
+            Row(
+                Modifier.offset(x = previewLeft, y = previewTop + if (previewCollapsed) 0.dp else previewHeight)
+                    .width(previewWidth).background(Color(0xff171c20)),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                Box(Modifier.weight(1f).height(48.dp)
+                    .pointerInput(previewTravelX, previewTravelY) {
+                        detectDragGestures(onDragStart = { motion.release(); gamepadSelected = false }) { change, amount ->
+                            change.consume()
+                            previewX = (previewX + amount.x / previewTravelX.toPx()).coerceIn(0f, 1f)
+                            previewY = (previewY + amount.y / previewTravelY.toPx()).coerceIn(0f, 1f)
+                        }
+                    }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.DragHandle, "Move camera preview", tint = Color.White)
+                }
+                if (!previewCollapsed) IconButton(onClick = { motion.release(); gamepadSelected = false; previewLarge = !previewLarge }) {
+                    Icon(Icons.Default.Fullscreen, "Resize camera preview", tint = Color.White)
+                }
+                IconButton(onClick = { motion.release(); gamepadSelected = false; previewCollapsed = !previewCollapsed }) {
+                    Icon(if (previewCollapsed) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                        if (previewCollapsed) "Show camera preview" else "Collapse camera preview", tint = Color.White)
+                }
+            }
+        }
+        if (pilotMode) {
+            val dividerModifier = if (pilotWide)
+                Modifier.offset(x = splitWidth, y = contentTop).width(divider).height(contentHeight)
+            else Modifier.offset(y = contentTop + splitHeight).fillMaxWidth().height(divider)
+            Box(dividerModifier.background(Color(0xff303a40))
+                .pointerInput(pilotWide, maxWidth, contentHeight) {
+                    detectDragGestures(onDragStart = { motion.release(); gamepadSelected = false }) { change, amount ->
+                        change.consume()
+                        val extent = if (pilotWide) maxWidth.toPx() else contentHeight.toPx()
+                        val delta = if (pilotWide) amount.x else amount.y
+                        pilotSplit = cameraPilotSplit(pilotSplit, delta, extent)
+                    }
+                }, contentAlignment = Alignment.Center) {
+                Box((if (pilotWide) Modifier.width(3.dp).height(32.dp)
+                    else Modifier.width(32.dp).height(3.dp)).background(Color.LightGray))
+            }
+        }
             Row(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                 .windowInsetsPadding(overlayInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                 .background(Color.Black.copy(alpha=.55f)).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -244,43 +345,7 @@ internal fun CameraVideoControls(
                     IconButton(onClick={motion.release();settings=true}) { Icon(if(sarosDriveTest) Icons.Default.Settings else Icons.Default.MoreVert,"Video settings",tint=Color.White) }
                 }
             }
-            if (!controlsAllowed && showMiniMap && !mapMode) {
-                Column(Modifier.align(Alignment.TopStart)
-                    .windowInsetsPadding(overlayInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Start))
-                    .padding(top=58.dp,start=8.dp).width(miniMapSize)
-                    .clip(RoundedCornerShape(12.dp)).background(Color(0xff171c20).copy(alpha=.88f))) {
-                    Box(Modifier.fillMaxWidth().height(miniMapSize)
-                        .background(Color(0xffe9edf1)),contentAlignment=Alignment.Center) {
-                        val currentMap = map
-                        if (currentMap == null) Text("No map",color=Color.DarkGray)
-                        else CameraTargetMap(currentMap,floor,null,false,{},Modifier.fillMaxSize(), gestures=false)
-                        if (sarosDriveTest) Box(Modifier.fillMaxSize().clickable { changeMode(CockpitMode.MAP) }
-                            .semantics { contentDescription="Open last map" })
-                    }
-                    Text("Last map",Modifier.fillMaxWidth().padding(4.dp),color=Color.White,
-                        textAlign=TextAlign.Center,style=MaterialTheme.typography.labelSmall)
-                }
-            }
-            if (!expanded && controlsAllowed) CameraCleaningButton(viewModel,motion,modifier=Modifier.align(Alignment.BottomEnd).padding(8.dp))
-            if (!expanded && controlsAllowed) callIconButton(Modifier.align(Alignment.BottomStart).padding(8.dp))
-        }
         if (!controlsAllowed) {
-            if (mapMode) {
-                Column(Modifier.fillMaxSize()) {
-                    Spacer(Modifier.height(mapVideoHeight))
-                    Column(Modifier.fillMaxWidth().weight(1f).background(Color(0xff171c20))
-                        .padding(8.dp)) {
-                        CameraReadOnlyMap(
-                            map = map,
-                            floor = floor,
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                            sidePadding = mapRailWidth,
-                        )
-                        // On wide displays controls sit beside the map; on narrow displays below it.
-                        Spacer(Modifier.height(86.dp + if (mapSideRails) 0.dp else if (gamepadSelected) 48.dp else pilotPadSize + 8.dp))
-                    }
-                }
-            }
             if (sarosDriveTest && showDriveTest && !settings) {
                 Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .windowInsetsPadding(overlayInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
@@ -292,7 +357,9 @@ internal fun CameraVideoControls(
                         onClick={motion.release();gamepadSelected=!gamepadSelected},
                         colors=ButtonDefaults.filledTonalButtonColors(
                             containerColor=Color(0xff171c20).copy(alpha=.86f),contentColor=Color.White)
-                    ) { Text(if(gamepadSelected) "Touch" else if(connectedPad!=null) "Use controller" else "Controller") }
+                    ) { Icon(Icons.Default.Gamepad,
+                        if (gamepadSelected) "Switch to touch" else "Use controller",
+                        tint = if (connectedPad != null) Color(0xff68d9a2) else Color.LightGray) }
                 }
             }
             Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()

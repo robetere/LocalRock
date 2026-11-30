@@ -1090,11 +1090,18 @@ internal fun VacuumMapImage(
     fun viewFor(width: Float, height: Float): MapView {
         // Fitted as if looking straight down, so the plan keeps its size as the camera is tilted
         // instead of shrinking and growing under the fingers.
-        val fit = fitScale(
-            width, height,
-            bounds.width * bitmap.width, bounds.height * bitmap.height,
+        val squash = if (is3D) squashForTilt(currentTilt) else 1f
+        val fit = if (cameraReadOnlyFit) cameraProjectedFit(
+            width, height, bounds.width * bitmap.width, bounds.height * bitmap.height,
+            currentYaw, squash, wallHeight, is3D,
+        ) else fitScale(
+            width, height, bounds.width * bitmap.width, bounds.height * bitmap.height,
             currentYaw, squash = 1f, freeTurning = is3D,
-        ) * (if (cameraReadOnlyFit) .88f else if (is3D) 1.1f else 1f)
+        ) * (if (is3D) 1.1f else 1f)
+        // Centre the projected floor and its walls together, not just the floor.
+        val wallCenter = if (cameraReadOnlyFit && is3D)
+            Offset(0f, wallHeight * kotlin.math.sqrt((1f - squash * squash).coerceAtLeast(0f)) * mapViewport.zoom / 2f)
+        else Offset.Zero
         return framedView(
             canvasW = width,
             canvasH = height,
@@ -1102,9 +1109,9 @@ internal fun VacuumMapImage(
             centerY = (bounds.top + bounds.bottom) / 2f * bitmap.height,
             fit = fit,
             zoom = mapViewport.zoom,
-            pan = mapViewport.pan,
+            pan = mapViewport.pan + wallCenter,
             yawDegrees = currentYaw,
-            squash = if (is3D) squashForTilt(currentTilt) else 1f,
+            squash = squash,
         )
     }
     val currentViewFor by rememberUpdatedState(::viewFor)
