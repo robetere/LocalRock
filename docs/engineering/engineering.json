@@ -1,6 +1,6 @@
 {
-  "framework_version": "0.1.0",
-  "framework_revision": "94b78500f7f562444692272573b275deac62540d",
+  "framework_version": "0.1.1",
+  "framework_revision": "531119185c1e21346def639ffcf15ffd0ccd41b9",
   "source_globs": [
     "composeApp/src/commonMain/**/*.kt",
     "composeApp/src/androidMain/**/*.kt",
@@ -13,7 +13,12 @@
   ],
   "required_docs": [
     "docs/engineering/README.md",
-    "docs/engineering/ADOPTION.md"
+    "docs/engineering/ADOPTION.md",
+    "docs/engineering/documentation.json",
+    "docs/engineering/FILE_PLACEMENT.md",
+    "docs/engineering/ROADMAP.md",
+    "docs/furniture-display.md",
+    "docs/camera-hardware-acceptance.md"
   ],
   "components": {
     "Client": [
@@ -232,5 +237,6 @@
     ]
   },
   "requirements": "docs/engineering/shared-requirements.json",
-  "alignment": "docs/engineering/shared-alignment.json"
+  "alignment": "docs/engineering/shared-alignment.json",
+  "documentation_register": "docs/engineering/documentation.json"
 }

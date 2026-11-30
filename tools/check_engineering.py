@@ -9,7 +9,7 @@ import re
 import subprocess
 from pathlib import Path
 
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 
 
 def generate(root, out):
@@ -57,6 +57,29 @@ def generate(root, out):
             errors.append(f'Unclassified source: {p}')
         for p in cfg['required_docs']:
             require(file(p), f'Missing required document: {p}')
+        docs = load(cfg['documentation_register'])
+        roles = ["user-guide","architecture","interfaces-data","file-placement","verification","release-notes","roadmap","security-privacy","research-labs"]
+        seen_roles = set()
+        doc_inventory = []
+        for d in docs:
+            role = d['role']
+            require(role in roles and role not in seen_roles, f'Invalid/duplicate documentation role: {role}')
+            seen_roles.add(role)
+            if d['applicability'] == 'not-applicable':
+                require(isinstance(d.get('reason'), str) and bool(d['reason'].strip()), f'Missing exclusion rationale: {role}')
+                doc_inventory.append(d)
+                continue
+            require(d['applicability'] == 'applicable', f'Invalid documentation applicability: {role}')
+            require(file(d['path']), f'Missing document: {role}')
+            require(all(isinstance(d.get(k), str) and d[k].strip() for k in ('owner','limitations')), f'Missing owner or limitations: {role}')
+            require(d['review'] == 'pending', f'Unsupported semantic review claim in structural register: {role}')
+            refs = d['evidence']
+            require(isinstance(refs, list) and bool(refs) and all(file(p) for p in refs), f'Missing documentation evidence: {role}')
+            row = dict(d)
+            row['hashes'] = {p: hashlib.sha256((root/p).read_bytes()).hexdigest() for p in [d['path'], *refs] if file(p)}
+            doc_inventory.append(row)
+        require(set(roles) == seen_roles, 'Missing documentation roles')
+        write('documentation-inventory.json', doc_inventory)
         reqs = load(cfg['requirements'])
         require(bool(reqs), 'No requirements')
         ids, covered = set(), set()
@@ -104,7 +127,7 @@ def generate(root, out):
     except (OSError, subprocess.CalledProcessError):
         sha, dirty = 'unavailable', None
         errors.append('Cannot establish source commit')
-    report = {'framework_version': VERSION, 'commit': sha, 'tracked_worktree_dirty': dirty, 'structural_result': 'fail' if errors else 'pass', 'formal_conformity': 'not-assessed', 'errors': errors}
+    report = {'framework_version': VERSION, 'commit': sha, 'tracked_worktree_dirty': dirty, 'structural_result': 'fail' if errors else 'pass', 'formal_conformity': 'not-assessed', 'documentation_semantic_review': 'not-assessed', 'errors': errors}
     write('summary.json', report)
     summary = '\n'.join(['## Engineering documentation gate', f'- Commit: {sha}', f'- Structural result: {report["structural_result"]}', '- Formal conformity: not assessed', *[f'- {e}' for e in errors]]) + '\n'
     (out/'summary.md').write_text(summary, encoding='utf-8')

@@ -1,0 +1,99 @@
+[
+  {
+    "role": "user-guide",
+    "applicability": "applicable",
+    "path": "README.md",
+    "evidence": [
+      "docs/camera-live-view.md"
+    ],
+    "owner": "LocalRock fork maintainer",
+    "review": "pending",
+    "limitations": "Scoped fork documentation; full upstream and hardware assessment outstanding."
+  },
+  {
+    "role": "architecture",
+    "applicability": "applicable",
+    "path": "docs/camera-fork-overview.md",
+    "evidence": [
+      "composeApp/src/commonMain/kotlin/com/kodraliu/localrock/shared/device/DeviceRepository.kt"
+    ],
+    "owner": "LocalRock fork maintainer",
+    "review": "pending",
+    "limitations": "Scoped fork documentation; full upstream and hardware assessment outstanding."
+  },
+  {
+    "role": "interfaces-data",
+    "applicability": "applicable",
+    "path": "docs/furniture-display.md",
+    "evidence": [
+      "composeApp/src/commonMain/kotlin/com/kodraliu/localrock/ui/vacuum/MapGeometry.kt",
+      "composeApp/src/commonTest/kotlin/com/kodraliu/localrock/ui/vacuum/MapGeometryTest.kt"
+    ],
+    "owner": "LocalRock fork maintainer",
+    "review": "pending",
+    "limitations": "Scoped fork documentation; full upstream and hardware assessment outstanding."
+  },
+  {
+    "role": "file-placement",
+    "applicability": "applicable",
+    "path": "docs/engineering/FILE_PLACEMENT.md",
+    "evidence": [
+      "docs/camera-biometric-credentials.md",
+      "PRIVACY.md"
+    ],
+    "owner": "LocalRock fork maintainer",
+    "review": "pending",
+    "limitations": "Scoped fork documentation; full upstream and hardware assessment outstanding."
+  },
+  {
+    "role": "verification",
+    "applicability": "applicable",
+    "path": "docs/camera-hardware-acceptance.md",
+    "evidence": [
+      "composeApp/src/commonTest/kotlin/com/kodraliu/localrock/shared/vacuum/camera/CameraMotionControllerTest.kt",
+      "tests/check_engineering_docs.py"
+    ],
+    "owner": "LocalRock fork maintainer",
+    "review": "pending",
+    "limitations": "Scoped fork documentation; full upstream and hardware assessment outstanding."
+  },
+  {
+    "role": "release-notes",
+    "applicability": "applicable",
+    "path": "docs/camera-contribution-audit.md",
+    "evidence": [
+      "docs/camera-c01-baseline.md"
+    ],
+    "owner": "LocalRock fork maintainer",
+    "review": "pending",
+    "limitations": "Scoped fork documentation; full upstream and hardware assessment outstanding."
+  },
+  {
+    "role": "roadmap",
+    "applicability": "applicable",
+    "path": "docs/engineering/ROADMAP.md",
+    "evidence": [
+      "docs/camera-contribution-audit.md"
+    ],
+    "owner": "LocalRock fork maintainer",
+    "review": "pending",
+    "limitations": "Scoped fork documentation; full upstream and hardware assessment outstanding."
+  },
+  {
+    "role": "security-privacy",
+    "applicability": "applicable",
+    "path": "PRIVACY.md",
+    "evidence": [
+      "composeApp/src/commonMain/kotlin/com/kodraliu/localrock/shared/auth/AuthRepository.kt",
+      "composeApp/src/commonMain/kotlin/com/kodraliu/localrock/shared/vacuum/camera/CameraLiveSession.kt"
+    ],
+    "owner": "LocalRock fork maintainer",
+    "review": "pending",
+    "limitations": "Scoped fork documentation; full upstream and hardware assessment outstanding."
+  },
+  {
+    "role": "research-labs",
+    "applicability": "not-applicable",
+    "reason": "Dedicated protocol research and engineering laboratory system belongs to separate Saros repositories; LocalRock acceptance procedures remain applicable."
+  }
+]
