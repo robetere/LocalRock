@@ -1,13 +1,79 @@
-name: LocalRock fork QG1
+name: LocalRock FIFO
 on:
-  pull_request:
   push:
     branches: [master, feature/camera-support]
+  pull_request:
   workflow_dispatch:
-permissions:
-  contents: read
+    inputs:
+      task:
+        description: What to run
+        type: choice
+        options: [checks, android, ios, pages, truenas]
+        default: checks
+permissions: {contents: read}
+concurrency:
+  group: repository-fifo
+  queue: max
+  cancel-in-progress: false
+
 jobs:
+  changes:
+    name: Select jobs for changed files
+    if: >-
+      github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      ios: ${{ steps.paths.outputs.ios }}
+      pages: ${{ steps.paths.outputs.pages }}
+    steps:
+      - id: paths
+        shell: python3 -I {0}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import http.client, json, os
+          from pathlib import Path, PurePosixPath
+          event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+          repo = os.environ["GITHUB_REPOSITORY"]
+          def api(path):
+              c = http.client.HTTPSConnection("api.github.com", timeout=30)
+              c.request("GET", f"/repos/{repo}/{path}", headers={
+                  "User-Agent": "actions", "Authorization": "Bearer " + os.environ["GH_TOKEN"]})
+              response = c.getresponse()
+              if response.status != 200:
+                  raise RuntimeError(f"GitHub changed files request failed ({response.status})")
+              return json.load(response)
+          if "pull_request" in event:
+              base = event["pull_request"]["base"]["sha"]
+              head = event["pull_request"]["head"]["sha"]
+          else:
+              base, head = event["before"], event["after"]
+          if not base.strip("0"):
+              files = api(f"commits/{head}")["files"]
+          else:
+              files = api(f"compare/{base}...{head}")["files"]
+          if len(files) >= 300:
+              raise RuntimeError("Change list may be truncated. Use the manual task for this large change.")
+          names = {f[key] for f in files for key in ("filename", "previous_filename") if key in f}
+          def match(name, pattern):
+              if pattern.endswith("/**"):
+                  return name.startswith(pattern[:-2])
+              if pattern.startswith("**/"):
+                  return PurePosixPath(name).match(pattern[3:])
+              return PurePosixPath("/" + name).match("/" + pattern)
+          filters = {
+              "ios": ["composeApp/**", "iosApp/**", "gradle/**", "gradle.properties", "settings.gradle.kts", ".github/workflows/engineering-qg1.yml"],
+              "pages": ["docs/**", ".github/workflows/engineering-qg1.yml"],
+          }
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              for key, patterns in filters.items():
+                  hit = any(any(match(name, p) for p in patterns) for name in names)
+                  print(f"{key}={str(hit).lower()}", file=out)
+
   structural:
+    if: >-
+      github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' && (inputs.task == 'checks')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -22,3 +88,190 @@ jobs:
         with:
           name: localrock-engineering-evidence
           path: engineering-evidence/
+
+  android-baseline:
+    if: >-
+      github.event_name == 'push' || github.event_name == 'workflow_dispatch' && (inputs.task == 'checks' || inputs.task == 'android')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - name: Set up Android SDK tools and platform
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - name: Verify Android SDK tools
+        run: |
+          command -v sdkmanager
+          sdkmanager --version
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+      - name: Cache Robolectric runtime dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-runtime-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'composeApp/build.gradle.kts') }}
+          restore-keys: |
+            robolectric-runtime-${{ runner.os }}-
+      - name: Unit tests and debug APK
+        shell: bash
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/camera-gradle-$attempt.log"
+            if bash ./gradlew --no-daemon --no-configuration-cache --max-workers=2 :composeApp:testDebugUnitTest :composeApp:assembleDebug 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            # Retry only transport/dependency failures. A normal assertion failure is not retried.
+            if grep -q 'tests completed, .* failed' "$log"; then
+              if ! python3 - <<'PY'
+          import glob
+          import sys
+          import xml.etree.ElementTree as ET
+          failures = []
+          for path in glob.glob("composeApp/build/test-results/testDebugUnitTest/TEST-*.xml"):
+              for case in ET.parse(path).getroot().iter("testcase"):
+                  for failure in list(case.findall("failure")) + list(case.findall("error")):
+                      detail = (failure.get("message", "") + "\n" + (failure.text or ""))
+                      failures.append("MavenArtifactFetcher" in detail and
+                                      any(x in detail for x in ("java.io.IOException", "SocketTimeoutException", "ConnectException", "UnknownHostException")))
+          sys.exit(0 if failures and all(failures) else 1)
+          PY
+              then
+                exit 1
+              fi
+            elif ! grep -Eqi 'status code (429|5[0-9][0-9])|Too Many Requests|Connection reset|Read timed out' "$log"; then
+              exit 1
+            fi
+            echo "Transient download failure; retrying after backoff."
+            sleep "$((attempt * 30))"
+          done
+          exit 1
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: camera-c01-unit-tests
+          path: |
+            composeApp/build/test-results/
+            composeApp/build/reports/tests/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload baseline APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: camera-c01-android-${{ github.sha }}
+          path: composeApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ios-compile:
+    needs: [changes]
+    if: >-
+      !cancelled() && ((github.event_name == 'push' && needs.changes.outputs.ios == 'true') || (github.event_name == 'workflow_dispatch' && (inputs.task == 'ios')))
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile shared Kotlin for iOS device and simulator
+        run: bash ./gradlew --no-daemon --no-configuration-cache :composeApp:compileKotlinIosArm64 :composeApp:compileKotlinIosSimulatorArm64
+
+  deploy:
+    permissions: {"contents": "read", "pages": "write", "id-token": "write"}
+    needs: [changes]
+    if: >-
+      !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.changes.outputs.pages == 'true') || (github.event_name == 'workflow_dispatch' && (inputs.task == 'pages')))
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  truenas:
+    name: Build and test Android on TrueNAS
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' &&
+      github.repository == 'robetere/LocalRock' && github.event.repository.private == false &&
+      github.actor == 'robetere' && github.triggering_actor == 'robetere' && inputs.task == 'truenas'
+    runs-on: [self-hosted, Linux, X64, truenas]
+    timeout-minutes: 30
+    steps:
+      - name: Fetch and verify the queued revision
+        shell: bash
+        env:
+          READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$(mktemp -d "$RUNNER_TEMP/qualification.XXXXXXXX")"
+          printf 'WORK=%s\n' "$dir" >> "$GITHUB_ENV"
+          case "$GITHUB_SHA" in
+            *[!0-9a-f]*|'') exit 1 ;;
+          esac
+          case "${#GITHUB_SHA}" in
+            40) format=sha1 ;;
+            64) format=sha256 ;;
+            *) exit 1 ;;
+          esac
+          git init --quiet --object-format="$format" "$dir/src"
+          cd "$dir/src"
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          auth=$(printf 'x-access-token:%s' "$READ_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          unset READ_TOKEN
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" GIT_TERMINAL_PROMPT=0 git fetch --no-tags --no-recurse-submodules --depth=1 origin "$GITHUB_SHA"
+          git checkout --quiet --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'Verified %s commit %s on Linux.\n' "$format" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Build and test Android on TrueNAS
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$WORK/src"
+          python3 tests/check_engineering_docs.py --out engineering-evidence
+          python3 tools/check_engineering.py --root . --out engineering-evidence/shared
+          export GRADLE_USER_HOME="$WORK/gradle"
+          export ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
+          test -s "$ANDROID_HOME/platforms/android-36/android.jar"
+          bash ./gradlew --no-daemon --no-configuration-cache --max-workers=2 :composeApp:testDebugUnitTest :composeApp:assembleDebug
+          cp -r composeApp/build/outputs/apk/debug "$WORK/apk"
+      - name: Upload the tested debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: camera-c01-android-${{ github.sha }}
+          path: ${{ env.WORK }}/apk/*.apk
+          retention-days: 14
+          if-no-files-found: error
+      - name: Remove this run's temporary checkout
+        if: always() && env.WORK != ''
+        shell: bash
+        run: |
+          case "$WORK" in "$RUNNER_TEMP"/qualification.????????) rm -rf -- "$WORK" ;; *) exit 1 ;; esac
